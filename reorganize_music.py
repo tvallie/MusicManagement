@@ -71,7 +71,13 @@ def reorganize(base_dir: Path, dry_run: bool, callback: Callable[[str], None]) -
             else:
                 callback(f"{prefix_tag}  skip  {f.name}")
 
-        callback(f"{prefix_tag}  archive -> _archive/{folder.name}")
+        if not dry_run and archive_dst.exists():
+            n = 1
+            while (archive_dir / f"{folder.name}_{n}").exists():
+                n += 1
+            archive_dst = archive_dir / f"{folder.name}_{n}"
+
+        callback(f"{prefix_tag}  archive -> _archive/{archive_dst.name}")
         if not dry_run:
             shutil.move(str(folder), str(archive_dst))
 

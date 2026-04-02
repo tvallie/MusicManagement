@@ -69,6 +69,28 @@ def test_skips_already_processed_destination(tmp_path):
     assert "skip" in combined.lower() or "exist" in combined.lower()
 
 
+def test_archive_collision_creates_numbered_copy(tmp_path):
+    """If _archive/Artist - Album already exists, archive to _archive/Artist - Album_1 instead of erroring."""
+    make_flat_structure(tmp_path)
+    # Pre-populate the archive so a collision exists
+    archive_slot = tmp_path / "_archive" / "The Cure - Disintegration"
+    archive_slot.mkdir(parents=True)
+    logs = []
+    reorganize(tmp_path, dry_run=False, callback=logs.append)
+    assert (tmp_path / "_archive" / "The Cure - Disintegration_1").exists()
+    assert not (tmp_path / "The Cure - Disintegration").exists()
+
+
+def test_archive_collision_increments_further(tmp_path):
+    """If _1 also exists, use _2."""
+    make_flat_structure(tmp_path)
+    archive = tmp_path / "_archive"
+    (archive / "The Cure - Disintegration").mkdir(parents=True)
+    (archive / "The Cure - Disintegration_1").mkdir()
+    reorganize(tmp_path, dry_run=False, callback=lambda _: None)
+    assert (tmp_path / "_archive" / "The Cure - Disintegration_2").exists()
+
+
 def test_skips_reserved_dirs(tmp_path):
     (tmp_path / "_archive").mkdir()
     (tmp_path / "py").mkdir()
