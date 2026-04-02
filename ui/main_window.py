@@ -4,7 +4,7 @@ from pathlib import Path
 from PyQt6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QLabel, QLineEdit, QPushButton, QTextEdit,
-    QFileDialog, QMessageBox, QStatusBar,
+    QFileDialog, QMessageBox, QStatusBar, QCheckBox,
 )
 from PyQt6.QtGui import QFont
 
@@ -42,6 +42,12 @@ class MainWindow(QMainWindow):
         folder_row.addWidget(browse_btn)
         layout.addLayout(folder_row)
 
+        # Clear comments toggle
+        self._clear_comments_cb = QCheckBox("Clear comment tags")
+        self._clear_comments_cb.setChecked(self._config.clear_comments)
+        self._clear_comments_cb.checkStateChanged.connect(self._on_clear_comments_changed)
+        layout.addWidget(self._clear_comments_cb)
+
         # Section 2: Preview
         layout.addWidget(self._bold_label("2. Preview"))
         self._preview_btn = QPushButton("Preview (dry run)")
@@ -77,6 +83,10 @@ class MainWindow(QMainWindow):
         )
         if folder:
             self._folder_field.setText(folder)
+
+    def _on_clear_comments_changed(self, _state):
+        self._config.clear_comments = self._clear_comments_cb.isChecked()
+        self._config.save()
 
     def _on_folder_changed(self, text: str):
         p = Path(text)
@@ -120,7 +130,11 @@ class MainWindow(QMainWindow):
         self._run_btn.setEnabled(False)
         self.statusBar().showMessage("Running...")
 
-        self._worker = ReorganizeWorker(self._current_dir(), dry_run=dry_run)
+        self._worker = ReorganizeWorker(
+            self._current_dir(),
+            dry_run=dry_run,
+            clear_comments=self._clear_comments_cb.isChecked(),
+        )
         self._worker.log_line.connect(self._append_log)
         self._worker.finished.connect(lambda ok: self._on_finished(ok, dry_run))
         self._worker.error.connect(self._on_error)
