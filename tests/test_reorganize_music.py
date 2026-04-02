@@ -1,6 +1,20 @@
 import pytest
 from pathlib import Path
 from reorganize_music import reorganize
+import struct
+from mutagen.flac import FLAC as MutagenFLAC
+
+
+def _write_minimal_flac(path: Path) -> None:
+    """Write a minimal valid FLAC file to disk (no audio frames, just STREAMINFO)."""
+    marker = b"fLaC"
+    block_header = bytes([0x80, 0x00, 0x00, 0x22])  # last block, type 0, length 34
+    block_data = struct.pack(">HH", 4096, 4096)  # min/max blocksize
+    block_data += b"\x00\x00\x00\x00\x00\x00"   # min/max framesize
+    val = (44100 << 44) | (15 << 36)             # 44100 Hz, mono, 16-bit, 0 samples
+    block_data += struct.pack(">Q", val)
+    block_data += b"\x00" * 16                   # MD5
+    path.write_bytes(marker + block_header + block_data)
 
 
 def make_flat_structure(tmp_path):
@@ -131,3 +145,64 @@ def test_skips_reserved_dirs(tmp_path):
     reorganize(tmp_path, dry_run=False, callback=logs.append)
     combined = "\n".join(logs)
     assert "_archive" not in combined
+
+
+def make_flac_with_comment(path: Path, comment: str = "unwanted") -> None:
+    """Create a minimal FLAC file with a COMMENT tag for testing."""
+    _write_minimal_flac(path)
+    f = MutagenFLAC(str(path))
+    f["COMMENT"] = [comment]
+    f.save()
+
+
+def test_clear_comments_removes_comment_from_flac(tmp_path):
+    folder = tmp_path / "Pearl Jam - Ten"
+    folder.mkdir()
+    make_flac_with_comment(folder / "Pearl Jam - Ten - 01 Once.flac")
+    reorganize(tmp_path, dry_run=False, clear_comments=True, callback=lambda _: None)
+    dest = tmp_path / "Pearl Jam" / "Ten" / "01 Once.flac"
+    tags = MutagenFLAC(str(dest))
+    assert "COMMENT" not in tags
+
+
+def test_clear_comments_false_preserves_comment(tmp_path):
+    folder = tmp_path / "Pearl Jam - Ten"
+    folder.mkdir()
+    make_flac_with_comment(folder / "Pearl Jam - Ten - 01 Once.flac", comment="keep me")
+    reorganize(tmp_path, dry_run=False, clear_comments=False, callback=lambda _: None)
+    dest = tmp_path / "Pearl Jam" / "Ten" / "01 Once.flac"
+    tags = MutagenFLAC(str(dest))
+    assert tags.get("COMMENT") == ["keep me"]
+
+
+def test_dry_run_clear_comments_logs_but_does_not_modify_file(tmp_path):
+    folder = tmp_path / "Pearl Jam - Ten"
+    folder.mkdir()
+    make_flac_with_comment(folder / "Pearl Jam - Ten - 01 Once.flac")
+    logs = []
+    reorganize(tmp_path, dry_run=True, clear_comments=True, callback=logs.append)
+    assert "clear comment" in "\n".join(logs).lower()
+    # Original file must be untouched
+    orig = folder / "Pearl Jam - Ten - 01 Once.flac"
+    assert "COMMENT" in MutagenFLAC(str(orig))
+
+
+def test_clear_comments_no_error_when_no_comment_tag(tmp_path):
+    folder = tmp_path / "Pearl Jam - Ten"
+    folder.mkdir()
+    _write_minimal_flac(folder / "Pearl Jam - Ten - 01 Once.flac")
+    # Must complete without raising
+    reorganize(tmp_path, dry_run=False, clear_comments=True, callback=lambda _: None)
+    dest = tmp_path / "Pearl Jam" / "Ten" / "01 Once.flac"
+    assert dest.exists()
+
+
+def test_clear_comments_logs_warning_on_unreadable_file(tmp_path):
+    folder = tmp_path / "Pearl Jam - Ten"
+    folder.mkdir()
+    # Empty file — mutagen will fail to parse it
+    (folder / "Pearl Jam - Ten - 01 Once.flac").write_bytes(b"not audio")
+    logs = []
+    reorganize(tmp_path, dry_run=False, clear_comments=True, callback=logs.append)
+    combined = "\n".join(logs)
+    assert "warning" in combined.lower()

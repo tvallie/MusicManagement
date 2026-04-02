@@ -12,6 +12,8 @@ GUI/programmatic usage:
 """
 
 import shutil
+import mutagen
+import mutagen.mp4
 from pathlib import Path
 from typing import Callable
 
@@ -19,7 +21,38 @@ SKIP_DIRS  = {"_archive", "requirements", "py"}
 AUDIO_EXTS = {".flac", ".mp3", ".aiff", ".m4a", ".wav"}
 
 
-def reorganize(base_dir: Path, dry_run: bool, callback: Callable[[str], None]) -> None:
+def _clear_comment(path: Path, callback: Callable[[str], None]) -> None:
+    """Remove comment tag from an audio file. Logs a warning on failure."""
+    try:
+        audio = mutagen.File(str(path))
+        if audio is None:
+            callback(f"  warning: could not read tags from {path.name}")
+            return
+        changed = False
+        if audio.tags:
+            if isinstance(audio.tags, mutagen.mp4.MP4Tags):
+                # MP4 (M4A)
+                if "©cmt" in audio.tags:
+                    del audio.tags["©cmt"]
+                    changed = True
+            elif hasattr(audio.tags, "delall"):
+                # ID3 (MP3, AIFF, WAV)
+                if audio.tags.getall("COMM"):
+                    audio.tags.delall("COMM")
+                    changed = True
+            else:
+                # Vorbis Comment (FLAC, OGG)
+                for key in list(audio.tags.keys()):
+                    if key.upper() == "COMMENT":
+                        del audio.tags[key]
+                        changed = True
+        if changed:
+            audio.save()
+    except Exception as exc:
+        callback(f"  warning: could not clear comment from {path.name}: {exc}")
+
+
+def reorganize(base_dir: Path, dry_run: bool, callback: Callable[[str], None], clear_comments: bool = False) -> None:
     archive_dir = base_dir / "_archive"
     prefix_tag = "[dry-run] " if dry_run else ""
 
@@ -70,6 +103,10 @@ def reorganize(base_dir: Path, dry_run: bool, callback: Callable[[str], None]) -
                 callback(f"{prefix_tag}     ->  {new_name}")
                 if not dry_run:
                     shutil.copy2(f, dest_dir / new_name)
+                    if clear_comments:
+                        _clear_comment(dest_dir / new_name, callback)
+                elif clear_comments:
+                    callback(f"{prefix_tag}  clear comment: {new_name}")
             else:
                 callback(f"{prefix_tag}  skip  {f.name}")
 
