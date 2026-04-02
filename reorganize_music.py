@@ -42,6 +42,8 @@ def reorganize(base_dir: Path, dry_run: bool, callback: Callable[[str], None]) -
             continue
 
         band_name, album_name = parts
+        if band_name.startswith("The "):
+            band_name = band_name[4:] + ", The"
         dest_dir    = base_dir / band_name / album_name
         archive_dst = archive_dir / folder.name
 

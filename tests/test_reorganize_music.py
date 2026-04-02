@@ -32,7 +32,7 @@ def test_dry_run_logs_expected_output(tmp_path):
 def test_live_run_creates_nested_structure(tmp_path):
     make_flat_structure(tmp_path)
     reorganize(tmp_path, dry_run=False, callback=lambda _: None)
-    dest = tmp_path / "The Cure" / "Disintegration"
+    dest = tmp_path / "Cure, The" / "Disintegration"
     assert dest.exists()
     assert (dest / "01 Plainsong.flac").exists()
     assert (dest / "02 Pictures of You.flac").exists()
@@ -41,7 +41,7 @@ def test_live_run_creates_nested_structure(tmp_path):
 def test_live_run_renames_cover(tmp_path):
     make_flat_structure(tmp_path)
     reorganize(tmp_path, dry_run=False, callback=lambda _: None)
-    assert (tmp_path / "The Cure" / "Disintegration" / "folder.jpg").exists()
+    assert (tmp_path / "Cure, The" / "Disintegration" / "folder.jpg").exists()
 
 
 def test_live_run_archives_original_folder(tmp_path):
@@ -89,6 +89,38 @@ def test_archive_collision_increments_further(tmp_path):
     (archive / "The Cure - Disintegration_1").mkdir()
     reorganize(tmp_path, dry_run=False, callback=lambda _: None)
     assert (tmp_path / "_archive" / "The Cure - Disintegration_2").exists()
+
+
+def test_the_prefix_moves_to_end_of_folder_name(tmp_path):
+    """'The Cure - Disintegration' should create 'Cure, The/Disintegration/'."""
+    make_flat_structure(tmp_path)
+    reorganize(tmp_path, dry_run=False, callback=lambda _: None)
+    assert (tmp_path / "Cure, The" / "Disintegration").exists()
+    assert not (tmp_path / "The Cure" / "Disintegration").exists()
+
+
+def test_the_prefix_files_copied_correctly(tmp_path):
+    """Files inside a 'The ...' band folder land in the renamed folder."""
+    make_flat_structure(tmp_path)
+    reorganize(tmp_path, dry_run=False, callback=lambda _: None)
+    assert (tmp_path / "Cure, The" / "Disintegration" / "01 Plainsong.flac").exists()
+
+
+def test_band_without_the_prefix_unchanged(tmp_path):
+    """'Pearl Jam - Ten' should still create 'Pearl Jam/Ten/'."""
+    folder = tmp_path / "Pearl Jam - Ten"
+    folder.mkdir()
+    (folder / "Pearl Jam - Ten - 01 Once.flac").touch()
+    reorganize(tmp_path, dry_run=False, callback=lambda _: None)
+    assert (tmp_path / "Pearl Jam" / "Ten").exists()
+
+
+def test_there_prefix_not_treated_as_the(tmp_path):
+    """'There Will Be Blood - OST' should not be renamed (only 'The ' prefix qualifies)."""
+    folder = tmp_path / "There Will Be Blood - OST"
+    folder.mkdir()
+    reorganize(tmp_path, dry_run=False, callback=lambda _: None)
+    assert (tmp_path / "There Will Be Blood" / "OST").exists()
 
 
 def test_skips_reserved_dirs(tmp_path):
