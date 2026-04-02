@@ -36,4 +36,7 @@ cat > "$APP/Contents/Info.plist" << PLIST
 </plist>
 PLIST
 
+# Clear macOS quarantine so the app can be double-clicked without Gatekeeper blocking it
+xattr -cr "$APP"
+
 echo "Built $APP"
