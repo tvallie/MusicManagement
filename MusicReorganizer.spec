@@ -44,7 +44,7 @@ coll = COLLECT(
 app = BUNDLE(
     coll,
     name='Music Reorganizer.app',
-    icon=None,
+    icon='resources/icon.icns',
     bundle_identifier='com.todd.musicreorganizer',
     info_plist={
         'CFBundleName': 'Music Reorganizer',
