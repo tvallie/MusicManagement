@@ -28,5 +28,13 @@ class AppConfig:
     def base_dir(self, path: "Path | None"):
         self._data["base_dir"] = str(path) if path else None
 
+    @property
+    def clear_comments(self) -> bool:
+        return bool(self._data.get("clear_comments", False))
+
+    @clear_comments.setter
+    def clear_comments(self, value: bool):
+        self._data["clear_comments"] = value
+
     def save(self):
         self._path.write_text(json.dumps(self._data, indent=2))

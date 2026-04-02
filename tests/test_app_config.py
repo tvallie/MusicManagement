@@ -31,3 +31,17 @@ def test_handles_missing_key_gracefully(tmp_path):
     cfg_path.write_text("{}")
     cfg = AppConfig(config_path=cfg_path)
     assert cfg.base_dir is None
+
+
+def test_clear_comments_defaults_to_false(tmp_path):
+    cfg = AppConfig(config_path=tmp_path / "config.json")
+    assert cfg.clear_comments is False
+
+
+def test_clear_comments_persists(tmp_path):
+    cfg_path = tmp_path / "config.json"
+    cfg = AppConfig(config_path=cfg_path)
+    cfg.clear_comments = True
+    cfg.save()
+    cfg2 = AppConfig(config_path=cfg_path)
+    assert cfg2.clear_comments is True
