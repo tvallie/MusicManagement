@@ -2,9 +2,9 @@
 
 ## Launching the app
 
-Double-click **MusicReorganizer.app** in Finder (it's in the project folder).
+After building (see below), the app is at `dist/Music Reorganizer.app`.
 
-The window will open — no terminal needed.
+Double-click it in Finder. Or drag it to your Applications folder.
 
 **Workflow:**
 1. Click **Browse…** and pick your music folder (remembered across sessions).
@@ -13,14 +13,15 @@ The window will open — no terminal needed.
 
 ---
 
-## If you move the project
-
-The `.app` bundle has the project path baked in. After moving, rebuild it:
+## Building the app
 
 ```bash
-cd /path/to/MusicManagement
+cd /Users/todd/CodingProjects/MusicManagement
 bash build_app.sh
 ```
+
+Run this once (or again after any code changes). Takes ~30 seconds.
+The result is `dist/Music Reorganizer.app` — self-contained, no venv needed to run it.
 
 ---
 
@@ -28,11 +29,22 @@ bash build_app.sh
 
 ```bash
 cd /Users/todd/CodingProjects/MusicManagement
-python3 -m venv .venv
+python3.14 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 bash build_app.sh
 ```
+
+---
+
+## Giving the app to someone else
+
+You need a **Developer ID Application** certificate (different from Apple Development).
+Get one at developer.apple.com → Certificates → Developer ID Application.
+Once installed, `build_app.sh` will automatically use it for signing.
+After signing, you also need to **notarize** for the app to run on other Macs without a security warning.
+
+For now (your own machine only), the Apple Development certificate is sufficient.
 
 ---
 
